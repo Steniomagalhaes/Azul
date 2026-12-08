@@ -13,6 +13,8 @@ python -m venv .venv
 
 ## Como Jogar (Interação no Tabuleiro)
 
+![Tux, the Linux mascot](./img/tela.png)
+
 Esta interface simula o tabuleiro individual do jogo de tabuleiro *Azul*, permitindo praticar a alocação de azulejos, o revestimento da parede e o controle de pontuação.
 
 1. Escolha o Azulejo

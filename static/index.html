@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AZUL - Tabuleiro Oficial Deluxe (Python + Brython)</title>
+
+  <!-- BULMA 1.0.4 -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bulma@1.0.4/css/bulma.min.css">
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&display=swap" rel="stylesheet">
+
+  <!-- BRYTHON -->
+  <script src="https://cdn.jsdelivr.net/npm/brython@3.12.0/brython.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/brython@3.12.0/brython_stdlib.js"></script>
+
+  <style>
+    :root {
+      --tile-size: clamp(34px, 6.2vw, 54px);
+      --tile-gap: clamp(5px, 1vw, 9px);
+      --tile-font: clamp(1rem, 2.3vw, 1.5rem);
+    }
+
+    body {
+      background: radial-gradient(circle, #2c5364, #203a43, #0f2027);
+      min-height: 100vh;
+      padding: clamp(0.8rem, 2vw, 1.5rem) clamp(0.4rem, 1.5vw, 1rem);
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    }
+
+    /* Moldura do Tabuleiro com Borda Portuguesa */
+    .board-container {
+      background-color: #efe5d2;
+      background-image: 
+        radial-gradient(rgba(184, 159, 120, 0.25) 1px, transparent 1px),
+        linear-gradient(135deg, rgba(255,255,255,0.4) 0%, rgba(215, 196, 163, 0.3) 100%);
+      background-size: 18px 18px, 100% 100%;
+      border: clamp(8px, 1.8vw, 14px) solid #1b3b5c;
+      outline: 3px solid #c99e32;
+      border-radius: 14px;
+      padding: clamp(12px, 2.5vw, 24px);
+      max-width: 880px;
+      width: 100%;
+      margin: 0 auto;
+      box-shadow: 0 22px 50px rgba(0,0,0,0.75), inset 0 0 30px rgba(107, 83, 44, 0.35);
+      position: relative;
+    }
+
+    /* 1. Trilha de Pontuação */
+    .score-track {
+      background-color: #3f5d7d;
+      border: 3px solid #24374c;
+      border-radius: 8px;
+      padding: clamp(8px, 1.5vw, 12px);
+      margin-bottom: clamp(14px, 2.5vw, 22px);
+      box-shadow: inset 0 3px 8px rgba(0,0,0,0.4);
+    }
+
+    .score-grid-10 {
+      display: grid;
+      grid-template-columns: repeat(10, 1fr);
+      gap: clamp(4px, 0.8vw, 8px);
+    }
+
+    .score-grid-20 {
+      display: grid;
+      grid-template-columns: repeat(20, 1fr);
+      gap: 3px;
+    }
+
+    .score-zero-row {
+      margin-bottom: 6px;
+      display: flex;
+    }
+
+    .score-slot {
+      width: 100%;
+      height: clamp(26px, 3.8vw, 34px);
+      background-color: #f5efe4;
+      border: 1px solid #9e8c70;
+      border-radius: 4px;
+      color: #4a3520;
+      font-weight: 800;
+      font-size: clamp(0.65rem, 1.4vw, 0.85rem);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .score-slot.destaque-5 {
+      background-color: #d9822b;
+      color: #3b1e04;
+      border-color: #8c4d11;
+    }
+
+    .score-slot.ativo {
+      background-color: #161a1d !important;
+      color: #f1c40f !important;
+      border: 2px solid #f1c40f !important;
+      transform: scale(1.14);
+      z-index: 2;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.65);
+    }
+
+    /* Área Central */
+    .middle-area {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: clamp(8px, 1.8vw, 16px);
+      margin-bottom: clamp(14px, 2.5vw, 22px);
+      background-color: #e6dac3;
+      padding: clamp(10px, 2vw, 18px);
+      border-radius: 10px;
+      border: 2px solid #c2ae8b;
+    }
+
+    .left-pattern-wrapper {
+      position: relative;
+      flex: 1;
+      display: flex;
+      justify-content: flex-end;
+    }
+
+    .board-emblem {
+      position: absolute;
+      top: 6px;
+      left: 6px;
+      font-family: 'Cinzel', serif;
+      font-weight: 900;
+      font-size: clamp(0.95rem, 2.4vw, 1.55rem);
+      letter-spacing: 3px;
+      color: #2c1d11;
+      background: linear-gradient(135deg, #fbf7f0 0%, #dfd1b8 100%);
+      border: 3px double #4a3520;
+      padding: clamp(4px, 1vw, 8px) clamp(10px, 2.2vw, 20px);
+      border-radius: 24px;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+      pointer-events: none;
+    }
+
+    .pattern-lines {
+      display: flex;
+      flex-direction: column;
+      gap: var(--tile-gap);
+      align-items: flex-end;
+    }
+
+    .pattern-row {
+      display: flex;
+      gap: var(--tile-gap);
+    }
+
+    .pattern-slot {
+      width: var(--tile-size);
+      height: var(--tile-size);
+      background-color: #d9c8a9;
+      border: 2px solid #b09975;
+      border-radius: 6px;
+      cursor: pointer;
+      box-shadow: inset 0 2px 5px rgba(0,0,0,0.2);
+      transition: all 0.15s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: var(--tile-font);
+    }
+
+    .arrows-col {
+      display: flex;
+      flex-direction: column;
+      gap: var(--tile-gap);
+      justify-content: space-around;
+    }
+
+    .arrow-icon {
+      height: var(--tile-size);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #2c2219;
+      text-shadow: 0 0 2px #d4ac0d;
+      font-size: clamp(0.9rem, 2vw, 1.3rem);
+    }
+
+    /* 3. Parede 5x5 */
+    .wall-grid {
+      display: grid;
+      grid-template-columns: repeat(5, var(--tile-size));
+      gap: var(--tile-gap);
+      background-color: #cbb692;
+      padding: clamp(6px, 1.2vw, 10px);
+      border-radius: 8px;
+      border: 2px solid #9e8764;
+      box-shadow: inset 0 3px 8px rgba(0,0,0,0.25);
+    }
+
+    .wall-slot {
+      width: var(--tile-size);
+      height: var(--tile-size);
+      border-radius: 6px;
+      border: 1px solid rgba(255,255,255,0.4);
+      cursor: pointer;
+      transition: all 0.25s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: var(--tile-font);
+      opacity: 0.38;
+      filter: saturate(0.75);
+    }
+
+    .azulejo-colocado {
+      opacity: 1 !important;
+      filter: saturate(1.2) !important;
+      border: 2px solid rgba(255,255,255,0.9) !important;
+      box-shadow:
+        0 5px 9px rgba(0,0,0,0.45),
+        inset 0 3px 4px rgba(255,255,255,0.65),
+        inset 0 -3px 5px rgba(0,0,0,0.35) !important;
+      transform: translateY(-2px) scale(1.02);
+    }
+
+    .tile-azul {
+      background: radial-gradient(circle at 35% 35%, #2e86c1, #154360 90%);
+      color: rgba(255,255,255,0.25);
+    }
+    .tile-amarelo {
+      background: radial-gradient(circle, #f5b041 20%, #f39c12 85%);
+      color: #b03a2e;
+    }
+    .tile-vermelho {
+      background: radial-gradient(circle at 35% 35%, #e74c3c, #a93226 90%);
+      color: rgba(255,255,255,0.25);
+    }
+    .tile-preto {
+      background: radial-gradient(circle, #2c3e50 20%, #11171d 90%);
+      color: #d5dbdb;
+    }
+    .tile-branco {
+      background: radial-gradient(circle, #fbfcfc 35%, #d4e6f1 95%);
+      color: #2874a6;
+    }
+
+    /* Rodapé do Tabuleiro */
+    .bottom-area {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: stretch;
+      gap: 14px;
+    }
+
+    .floor-track {
+      display: flex;
+      flex-wrap: wrap;
+      gap: clamp(5px, 1.1vw, 10px);
+      align-items: flex-end;
+    }
+
+    .floor-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .penalty-badge {
+      font-size: clamp(0.65rem, 1.4vw, 0.78rem);
+      font-weight: 800;
+      color: #3e2723;
+      background: #e6cba5;
+      padding: 1px 7px;
+      border-radius: 10px 10px 0 0;
+      border: 2px solid #24374c;
+      border-bottom: none;
+    }
+
+    .floor-slot {
+      width: clamp(34px, 5.5vw, 48px);
+      height: clamp(38px, 6vw, 52px);
+      background-color: #efe5d2;
+      border: 3px solid #24374c;
+      border-radius: 18px 18px 4px 4px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: var(--tile-font);
+      box-shadow: inset 0 3px 6px rgba(0,0,0,0.2);
+      transition: transform 0.15s;
+    }
+
+    .bonus-legend {
+      background: linear-gradient(135deg, #3b6998 0%, #264666 100%);
+      border: 3px solid #1a3047;
+      border-radius: 8px;
+      padding: 8px 14px;
+      color: #f5efe4;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      box-shadow: inset 0 2px 6px rgba(255,255,255,0.2);
+      font-size: 0.78rem;
+      font-weight: bold;
+    }
+
+    .bonus-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+    }
+
+    .bonus-tag {
+      background-color: #d9822b;
+      color: #2c1602;
+      padding: 1px 6px;
+      border-radius: 4px;
+      font-weight: 900;
+      border: 1px solid #f5efe4;
+    }
+
+    .pattern-slot:hover, .wall-slot:hover, .floor-slot:hover {
+      transform: scale(1.07);
+    }
+
+    .palette-btn {
+      width: clamp(36px, 5.5vw, 44px);
+      height: clamp(36px, 5.5vw, 44px);
+      border-radius: 8px;
+      border: 2px solid rgba(255,255,255,0.7);
+      cursor: pointer;
+      font-size: 1.25rem;
+      transition: transform 0.15s;
+    }
+
+    .palette-btn.ativo {
+      outline: 3px solid #f1c40f;
+      outline-offset: 2px;
+      transform: scale(1.13);
+    }
+
+    .control-panel {
+      max-width: 880px;
+      margin: 0 auto;
+      background-color: #1b2631;
+      color: white;
+      border: 2px solid #5fa8d3;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+
+    @media (max-width: 680px) {
+      :root {
+        --tile-size: clamp(38px, 12vw, 48px);
+      }
+      .score-grid-10 {
+        grid-template-columns: repeat(5, 1fr);
+      }
+      .score-grid-20 {
+        grid-template-columns: repeat(10, 1fr);
+      }
+      .middle-area {
+        flex-direction: column;
+      }
+      .left-pattern-wrapper {
+        width: 100%;
+        justify-content: center;
+      }
+      .board-emblem {
+        display: none;
+      }
+      .arrows-col {
+        flex-direction: row;
+        gap: 20px;
+      }
+      .arrow-icon {
+        height: 22px;
+        transform: rotate(90deg);
+      }
+      .bottom-area {
+        justify-content: center;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <main class="container">
+    <!-- O Python (static/azul.py) constrói o tabuleiro aqui -->
+    <div id="app-tabuleiro"></div>
+
+    <!-- Painel de Controle Interativo -->
+    <div class="box mt-4 control-panel">
+      
+      <div class="is-flex is-align-items-center is-flex-wrap-wrap" style="gap: 8px;">
+        <span class="has-text-weight-semibold">Azulejo:</span>
+        <div id="paleta-cores" class="is-flex" style="gap: 6px;"></div>
+      </div>
+
+      <div class="is-flex is-align-items-center is-flex-wrap-wrap" style="gap: 8px;">
+        <span class="tag is-warning is-medium">
+          Peças: <strong id="pontos" class="ml-1">0</strong>
+        </span>
+        <div class="buttons mb-0">
+          <button id="btn-revestir" class="button is-success is-small has-text-weight-bold mb-0" title="Move as linhas completas da escadinha para a parede!">
+            ▶ Revestir Parede
+          </button>
+          <button id="btn-modo-placar" class="button is-link is-small has-text-weight-bold mb-0">
+            Placar: 1-100 (Oficial)
+          </button>
+          <button id="btn-preencher" class="button is-info is-small has-text-weight-bold mb-0">
+            Completar Mosaico
+          </button>
+          <button id="btn-limpar" class="button is-danger is-small has-text-weight-bold mb-0">
+            Resetar
+          </button>
+        </div>
+      </div>
+
+    </div>
+  </main>
+
+  <!-- Carrega o arquivo Python externo servido pelo Bottle -->
+  <script type="text/python" src="/static/azul.py"></script>
+
+  <script>
+    window.addEventListener("DOMContentLoaded", function() {
+      brython();
+    });
+  </script>
+</body>
+</html>
